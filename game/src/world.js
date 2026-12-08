@@ -45,6 +45,7 @@ export function createMatch() {
     crowd: 0.25,
     charge: 0,
     charging: false,
+    stats: { shots: { home: 0, away: 0 }, saves: { home: 0, away: 0 } },
     players: [...squad('home', HOME_SQUAD), ...squad('away', AWAY_SQUAD)],
     ball: { x: PITCH.x + PITCH.w / 2, y: PITCH.y + PITCH.h / 2, vx: 0, vy: 0, owner: null, lastTouch: 'home', passTarget: null, freeUntil: 0 },
   };
@@ -139,6 +140,7 @@ function stepAI(match, dt) {
         ball.vx = (dx / d) * 540;
         ball.vy = (dy / d) * 540;
         ball.lastTouch = p.team;
+        match.stats.shots[p.team] += 1;
       }
       continue;
     }
@@ -211,6 +213,7 @@ function stepBall(match, dt) {
         ball.lastTouch = p.team;
         ball.passTarget = null;
         match.possessionSince = match.clock;
+        if (keeperSave) match.stats.saves[p.team] += 1;
         break;
       }
     }
@@ -316,6 +319,7 @@ export function stepMatch(match, input, dt) {
       match.ball.vx = (dx / d) * power;
       match.ball.vy = (dy / d) * power;
       match.ball.lastTouch = 'home';
+      match.stats.shots.home += 1;
       match.charging = false;
       match.charge = 0;
     }

@@ -10,6 +10,8 @@ export function createInput() {
     sprint: false,
     shootHeld: false,
     pass: false,
+    mode1: false,
+    mode2: false,
     pointer: { x: 0, y: 0, down: false },
   };
 }
@@ -29,6 +31,10 @@ const KEYMAP = {
   KeyZ: 'shootHeld',
   KeyX: 'pass',
   KeyK: 'pass',
+  Digit1: 'mode1',
+  Digit2: 'mode2',
+  Numpad1: 'mode1',
+  Numpad2: 'mode2',
 };
 
 export function bindInput(input, canvas) {

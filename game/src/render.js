@@ -242,6 +242,20 @@ function drawEndScreen(ctx, match) {
   ctx.fillStyle = '#ffffff';
   ctx.font = '20px system-ui, sans-serif';
   ctx.fillText('Terima kasih sudah main — Garuda Derby, final menit akhir.', VIEW.w / 2, 500);
+  // Match stats: shots, saves, man of the match.
+  const st = match.stats ?? { shots: { home: 0, away: 0 }, saves: { home: 0, away: 0 } };
+  ctx.font = 'bold 22px system-ui, sans-serif';
+  ctx.fillStyle = '#ffe600';
+  ctx.fillText(`TEMBAKAN  ${st.shots.home} — ${st.shots.away}    •    PENYELAMATAN  ${st.saves.home} — ${st.saves.away}`, VIEW.w / 2, 550);
+  const motm =
+    match.score.home > 0
+      ? 'PEMAIN TERBAIK: RAKA #10 — STRIKER GARUDA'
+      : st.saves.home > 0
+        ? 'PEMAIN TERBAIK: YOGA #1 — KIPER GARUDA'
+        : 'PEMAIN TERBAIK: BIMA #7 — GELANDANG GARUDA';
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 20px system-ui, sans-serif';
+  ctx.fillText(motm, VIEW.w / 2, 590);
 }
 
 export function render(ctx, match, t) {
@@ -259,4 +273,186 @@ export function render(ctx, match, t) {
   ctx.font = '14px system-ui, sans-serif';
   ctx.textAlign = 'center';
   ctx.fillText('WASD / Panah = gerak   •   X = oper   •   tahan SPASI = tembak   •   SHIFT = sprint   •   klik = oper', VIEW.w / 2, VIEW.h - 14);
+}
+
+// Mode select overlay (v3): two cards over the pitch. Drawn after render().
+export function renderMenu(ctx, t) {
+  void t;
+  ctx.fillStyle = 'rgba(8,18,12,0.78)';
+  ctx.fillRect(0, 0, VIEW.w, VIEW.h);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 58px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('GARUDA DERBY', VIEW.w / 2, 170);
+  ctx.fillStyle = '#ffe600';
+  ctx.font = 'bold 24px system-ui, sans-serif';
+  ctx.fillText('FINAL MENIT AKHIR  •  2 MODE  •  PILIH SATU', VIEW.w / 2, 210);
+  const cards = [
+    { x: 220, key: '1', title: 'FINAL 2 MENIT', lines: ['Garuda FC vs Komodo Utd', '5 lawan 5  •  Raka #10', 'Oper, tembak, sprint, tekel'] },
+    { x: 680, key: '2', title: 'ADU PENALTI', lines: ['5 tendangan tiap tim', 'Raka vs Eko  •  sudden death', 'Arahkan, lalu tembak'] },
+  ];
+  for (const c of cards) {
+    ctx.fillStyle = 'rgba(255,255,255,0.94)';
+    ctx.beginPath();
+    ctx.roundRect(c.x, 250, 340, 230, 16);
+    ctx.fill();
+    ctx.fillStyle = '#d21f2b';
+    ctx.font = 'bold 40px system-ui, sans-serif';
+    ctx.fillText(c.key, c.x + 170, 310);
+    ctx.fillStyle = '#123f22';
+    ctx.font = 'bold 26px system-ui, sans-serif';
+    ctx.fillText(c.title, c.x + 170, 352);
+    ctx.fillStyle = '#333333';
+    ctx.font = '19px system-ui, sans-serif';
+    c.lines.forEach((line, i) => ctx.fillText(line, c.x + 170, 396 + i * 28));
+  }
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '20px system-ui, sans-serif';
+  ctx.fillText('Tekan 1 atau 2, atau klik kartunya', VIEW.w / 2, 540);
+}
+
+// Penalty shootout scene (v3): spot, keeper, aim reticle, kick dots.
+export function renderPenalty(ctx, s, t) {
+  ctx.fillStyle = '#123f22';
+  ctx.fillRect(0, 0, VIEW.w, VIEW.h);
+  drawCrowd(ctx, s.crowd, t);
+  drawPitch(ctx);
+  const cy = PITCH.y + PITCH.h / 2;
+  const spotX = PITCH.x + PITCH.w - 105;
+  // Shooter at the spot: Raka (home) or Saka (away).
+  const shooter = s.turn === 'home'
+    ? { num: 10, color: TEAMS.home.color, name: 'RAKA ★' }
+    : { num: 9, color: TEAMS.away.color, name: 'SAKA' };
+  ctx.fillStyle = 'rgba(0,0,0,0.25)';
+  ctx.beginPath();
+  ctx.ellipse(spotX + 3, cy + PLAYER_R + 3, PLAYER_R, 5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = shooter.color;
+  ctx.beginPath();
+  ctx.arc(spotX, cy, PLAYER_R, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(spotX, cy, PLAYER_R, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 12px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(String(shooter.num), spotX, cy + 0.5);
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = '#ffe600';
+  ctx.font = 'bold 13px system-ui, sans-serif';
+  ctx.fillText(shooter.name, spotX, cy - PLAYER_R - 10);
+  // Keeper: Eko guards when Raka shoots, Yoga when Saka shoots.
+  const keeper = s.turn === 'home'
+    ? { color: TEAMS.away.keeper, name: 'EKO #1' }
+    : { color: TEAMS.home.keeper, name: 'YOGA #1' };
+  ctx.fillStyle = 'rgba(0,0,0,0.25)';
+  ctx.beginPath();
+  ctx.ellipse(s.keeper.x + 3, s.keeper.y + PLAYER_R + 3, PLAYER_R, 5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = keeper.color;
+  ctx.beginPath();
+  ctx.arc(s.keeper.x, s.keeper.y, PLAYER_R, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(s.keeper.x, s.keeper.y, PLAYER_R, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 12px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('1', s.keeper.x, s.keeper.y + 0.5);
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = '#ffe600';
+  ctx.font = 'bold 13px system-ui, sans-serif';
+  ctx.fillText(keeper.name, s.keeper.x, s.keeper.y - PLAYER_R - 10);
+  // Ball.
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.arc(s.ball.x, s.ball.y, BALL_R, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#222222';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.arc(s.ball.x, s.ball.y, BALL_R, 0, Math.PI * 2);
+  ctx.stroke();
+  // Aim reticle while the player lines up the kick.
+  if (s.phase === 'aim' && s.turn === 'home') {
+    ctx.strokeStyle = '#ffe600';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(s.aim.x, s.aim.y, 14, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(s.aim.x - 20, s.aim.y);
+    ctx.lineTo(s.aim.x + 20, s.aim.y);
+    ctx.moveTo(s.aim.x, s.aim.y - 20);
+    ctx.lineTo(s.aim.x, s.aim.y + 20);
+    ctx.stroke();
+  }
+  // Shootout scoreboard: score, round, and one dot per kick.
+  const bw = 520;
+  const bx = (VIEW.w - bw) / 2;
+  const by = 56;
+  ctx.fillStyle = 'rgba(10,20,14,0.92)';
+  ctx.beginPath();
+  ctx.roundRect(bx, by, bw, 76, 10);
+  ctx.fill();
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 20px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  const roundLabel = s.round > 5 ? `SUDDEN DEATH • RONDE ${s.round}` : `ADU PENALTI • TENDANGAN ${s.round}/5`;
+  ctx.fillText(`GAR  ${s.score.home} — ${s.score.away}  KOM`, VIEW.w / 2, by + 26);
+  ctx.fillStyle = '#ffe600';
+  ctx.font = 'bold 15px system-ui, sans-serif';
+  ctx.fillText(roundLabel, VIEW.w / 2, by + 50);
+  const dot = (team, i) => {
+    const x = VIEW.w / 2 - 70 + i * 28 + (team === 'away' ? 30 : -30);
+    const y = by + 66;
+    const k = s.kicks[team][i];
+    ctx.fillStyle = k === 'GOAL' ? '#2ecc71' : k ? '#e74c3c' : 'rgba(255,255,255,0.35)';
+    ctx.beginPath();
+    ctx.arc(x, y, 6, 0, Math.PI * 2);
+    ctx.fill();
+  };
+  for (let i = 0; i < 5; i++) {
+    dot('home', i);
+    dot('away', i);
+  }
+  // Result banner.
+  if (s.banner) {
+    ctx.fillStyle = 'rgba(210,31,43,0.95)';
+    const bbw = 520;
+    const bbx = (VIEW.w - bbw) / 2;
+    const bby = VIEW.h / 2 - 44;
+    ctx.beginPath();
+    ctx.roundRect(bbx, bby, bbw, 88, 16);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 44px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(s.banner, VIEW.w / 2, bby + 58);
+  }
+  if (s.phase === 'done') {
+    ctx.fillStyle = 'rgba(8,18,12,0.82)';
+    ctx.fillRect(0, 0, VIEW.w, VIEW.h);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 54px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('ADU PENALTI SELESAI', VIEW.w / 2, 300);
+    ctx.font = 'bold 40px system-ui, sans-serif';
+    ctx.fillText(`GARUDA FC  ${s.score.home} — ${s.score.away}  KOMODO UTD`, VIEW.w / 2, 380);
+    ctx.fillStyle = '#ffe600';
+    ctx.font = 'bold 30px system-ui, sans-serif';
+    ctx.fillText(s.winner === 'home' ? 'GARUDA FC MENANG ADU PENALTI!' : 'KOMODO UTD MENANG ADU PENALTI', VIEW.w / 2, 450);
+  }
+  ctx.fillStyle = 'rgba(255,255,255,0.85)';
+  ctx.font = '14px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('Panah = arahkan   •   SPASI / klik = tembak   •   pojok gawang sulit dijangkau kiper, tapi bisa meleset', VIEW.w / 2, VIEW.h - 14);
 }

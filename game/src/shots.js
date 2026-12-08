@@ -2,6 +2,7 @@
 // One job: build the exact match states the screenshots show (?shot=start|play|goal|end).
 
 import { createMatch, controlledPlayer } from './world.js';
+import { createShootout } from './penalty.js';
 import { PITCH } from './config.js';
 
 function place(match, team, role, fx, fy) {
@@ -61,7 +62,22 @@ export function buildShot(name) {
     match.score = { home: 2, away: 1 };
     match.phase = 'fulltime';
     match.crowd = 0.8;
+    match.stats = { shots: { home: 9, away: 6 }, saves: { home: 3, away: 2 } };
     return match;
   }
   return match;
+}
+
+// Penalty shootout scene (v3): third round, Garuda leads 2-1, Raka lining
+// up the kick at the top corner while Eko waits on his line.
+export function buildShootoutShot() {
+  const s = createShootout();
+  s.round = 3;
+  s.kicks = { home: ['GOAL', 'GOAL'], away: ['GOAL', 'MISS'] };
+  s.score = { home: 2, away: 1 };
+  s.turn = 'home';
+  s.phase = 'aim';
+  s.aim = { x: PITCH.x + PITCH.w + 8, y: PITCH.y + PITCH.h / 2 - 52 };
+  s.crowd = 0.7;
+  return s;
 }
